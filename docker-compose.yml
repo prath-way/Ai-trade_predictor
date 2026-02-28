@@ -1,0 +1,44 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: stockpredictor
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-stockpredictor123}
+      POSTGRES_DB: stockpredictor
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U stockpredictor" ]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build: ./backend
+    environment:
+      DATABASE_URL: postgresql+asyncpg://stockpredictor:${POSTGRES_PASSWORD:-stockpredictor123}@postgres:5432/stockpredictor
+      SYNC_DATABASE_URL: postgresql://stockpredictor:${POSTGRES_PASSWORD:-stockpredictor123}@postgres:5432/stockpredictor
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - model_data:/app/saved_models
+    restart: unless-stopped
+
+  frontend:
+    build: ./frontend
+    ports:
+      - "80:80"
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  model_data:
